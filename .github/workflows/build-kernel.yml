@@ -26,7 +26,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Maximize runner disk space
         run: |
@@ -38,7 +38,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential ccache cpio curl flex git \
-            libelf-dev libssl-dev lld python3 unzip wget zip zstd \
+            libelf-dev libssl-dev libxml2 lld python3 unzip wget zip zstd \
             device-tree-compiler gcc-aarch64-linux-gnu
 
       - name: Checkout workflow & patches repository
