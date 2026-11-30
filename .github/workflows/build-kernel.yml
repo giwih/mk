@@ -51,12 +51,10 @@ jobs:
           git clone --depth=1 -b "${{ inputs.kernel_branch }}" \
             https://github.com/LineageOS/android_kernel_xiaomi_mt6785.git kernel
 
-      - name: Download Clang 14 toolchain
+      - name: Download LineageOS Clang (r416183b)
         run: |
-          mkdir -p clang
-          curl -sL "https://github.com/ZyCromerZ/Clang/releases/download/14.0.6-20261022-release/Clang-14.0.6-20261022.tar.gz" -o clang.tar.gz
-          tar -xzf clang.tar.gz -C clang
-          rm -f clang.tar.gz
+          git clone --depth=1 -b lineage-20.0 \
+            https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git clang
 
       - name: Integrate KernelSU-Next (${{ inputs.ksu_ref }}) & Manual Hooks
         working-directory: kernel
