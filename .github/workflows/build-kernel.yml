@@ -1,4 +1,4 @@
-name: Build MT6785 Kernel (KernelSU-Next + SUSFS)
+name: Build MT6785 Kernel (KernelSU-Next Latest)
 
 on:
   workflow_dispatch:
@@ -13,11 +13,11 @@ on:
         required: true
         default: 'lineage-24.0'
         type: string
-      enable_susfs:
-        description: 'Enable SUSFS root-hiding patches'
+      ksu_ref:
+        description: 'KernelSU-Next ref (legacy = latest v3.x for non-GKI, or specific tag e.g. v3.4.0-legacy)'
         required: true
-        default: true
-        type: boolean
+        default: 'legacy'
+        type: string
       disable_lto:
         description: 'Disable Clang LTO (faster build, uses less RAM)'
         required: false
@@ -58,29 +58,11 @@ jobs:
           tar -xzf clang.tar.gz -C clang
           rm -f clang.tar.gz
 
-      - name: Integrate KernelSU-Next (v1.1.1)
+      - name: Integrate KernelSU-Next (${{ inputs.ksu_ref }}) & Manual Hooks
         working-directory: kernel
         run: |
-          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/v1.1.1/kernel/setup.sh" | bash -s v1.1.1
-          # Disable kprobes in KernelSU-Next so it uses manual hooks on non-GKI 4.19
-          find KernelSU-Next/kernel -type f \( -name "*.c" -o -name "*.h" \) -exec \
-            sed -i 's/#ifdef CONFIG_KPROBES/#if defined(CONFIG_KPROBES) \&\& 0/g' {} +
-
-      - name: Integrate SUSFS (kernel-4.19) & Manual Hooks
-        working-directory: kernel
-        run: |
-          if [ "${{ inputs.enable_susfs }}" = "true" ]; then
-            git clone --depth=1 -b kernel-4.19 https://gitlab.com/simonpunk/susfs4ksu.git ../susfs4ksu
-            cp ../susfs4ksu/kernel_patches/fs/* fs/
-            cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
-
-            git -C KernelSU-Next apply --whitespace=nowarn ../../action/patches/10_enable_susfs_for_ksu-next-v1.1.1.patch
-            git apply --whitespace=nowarn ../action/patches/mt6785-susfs-and-ksu-hooks.patch
-          else
-            # Apply only manual hooks if SUSFS is disabled
-            curl -sL "https://raw.githubusercontent.com/WildKernels/kernel_patches/main/next/scope_min_manual_hooks_v1.6.patch" -o ../manual_hooks.patch
-            patch -p1 -t --no-backup-if-mismatch < ../manual_hooks.patch || true
-          fi
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s "${{ inputs.ksu_ref }}"
+          git apply --whitespace=nowarn ../action/patches/mt6785-ksu-manual-hooks.patch
 
       - name: Configure kernel (${{ inputs.defconfig }})
         working-directory: kernel
@@ -92,26 +74,6 @@ jobs:
             -e KSU \
             -e KSU_MANUAL_HOOK \
             -d KSU_KPROBES_HOOK
-
-          if [ "${{ inputs.enable_susfs }}" = "true" ]; then
-            ./scripts/config --file out/.config \
-              -e KSU_SUSFS \
-              -e KSU_SUSFS_HAS_MAGIC_MOUNT \
-              -e KSU_SUSFS_SUS_PATH \
-              -e KSU_SUSFS_SUS_MOUNT \
-              -e KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT \
-              -e KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT \
-              -e KSU_SUSFS_SUS_KSTAT \
-              -e KSU_SUSFS_SUS_OVERLAYFS \
-              -e KSU_SUSFS_TRY_UMOUNT \
-              -e KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT \
-              -e KSU_SUSFS_SPOOF_UNAME \
-              -e KSU_SUSFS_ENABLE_LOG \
-              -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
-              -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
-              -e KSU_SUSFS_OPEN_REDIRECT \
-              -d KSU_SUSFS_SUS_SU
-          fi
 
           if [ "${{ inputs.disable_lto }}" = "true" ]; then
             ./scripts/config --file out/.config \
@@ -146,7 +108,6 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/modules AnyKernel3/ramdisk AnyKernel3/patch
 
-          # Configure AnyKernel3 for MT6785
           sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
           sed -i 's/block=\/dev\/block\/platform\/omap\/omap_hsmmc.0\/by-name\/boot;/block=auto;/g' AnyKernel3/anykernel.sh
           sed -i 's/is_slot_device=0;/is_slot_device=auto;/g' AnyKernel3/anykernel.sh
@@ -165,12 +126,12 @@ jobs:
 
           mkdir -p artifacts
           cd AnyKernel3
-          ZIP_NAME="MT6785-${{ inputs.defconfig }}-KSU-Next-SUSFS-$(date +%Y%m%d).zip"
+          ZIP_NAME="MT6785-${{ inputs.defconfig }}-KSU-Next-${{ inputs.ksu_ref }}-$(date +%Y%m%d).zip"
           zip -r9 "../artifacts/$ZIP_NAME" ./*
 
       - name: Upload Kernel Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MT6785-Kernel-KSU-Next-SUSFS
+          name: MT6785-Kernel-KSU-Next
           path: artifacts/*.zip
           retention-days: 14
