@@ -103,14 +103,14 @@ jobs:
             STRIP=llvm-strip \
             CROSS_COMPILE=aarch64-linux-gnu-
 
-      - name: Package AnyKernel3 zip
+      - name: Package AnyKernel3
         run: |
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/modules AnyKernel3/ramdisk AnyKernel3/patch
 
-          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
-          sed -i 's/block=\/dev\/block\/platform\/omap\/omap_hsmmc.0\/by-name\/boot;/block=auto;/g' AnyKernel3/anykernel.sh
-          sed -i 's/is_slot_device=0;/is_slot_device=auto;/g' AnyKernel3/anykernel.sh
+          sed -i 's/^do.devicecheck=.*/do.devicecheck=0/' AnyKernel3/anykernel.sh
+          sed -i 's|^BLOCK=.*|BLOCK=auto;|' AnyKernel3/anykernel.sh
+          sed -i 's/^IS_SLOT_DEVICE=.*/IS_SLOT_DEVICE=auto;/' AnyKernel3/anykernel.sh
 
           if [ -f kernel/out/arch/arm64/boot/Image.gz-dtb ]; then
             cp kernel/out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
@@ -124,14 +124,9 @@ jobs:
             cp kernel/out/arch/arm64/boot/dtbo.img AnyKernel3/
           fi
 
-          mkdir -p artifacts
-          cd AnyKernel3
-          ZIP_NAME="MT6785-${{ inputs.defconfig }}-KSU-Next-${{ inputs.ksu_ref }}-$(date +%Y%m%d).zip"
-          zip -r9 "../artifacts/$ZIP_NAME" ./*
-
       - name: Upload Kernel Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MT6785-Kernel-KSU-Next
-          path: artifacts/*.zip
+          name: MT6785-${{ inputs.defconfig }}-KSU-Next-${{ inputs.ksu_ref }}
+          path: AnyKernel3
           retention-days: 14
